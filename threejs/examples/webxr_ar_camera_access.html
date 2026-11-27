@@ -1,11 +1,12 @@
 <!DOCTYPE html>
 <html lang="en">
-	<head>
-		<title>three.js ar - camera access</title>
-		<meta charset="utf-8">
-		<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-		<link type="text/css" rel="stylesheet" href="main.css">
-<script type="importmap">
+
+<head>
+	<title>three.js ar - camera access</title>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+	<link type="text/css" rel="stylesheet" href="main.css">
+	<script type="importmap">
 {
   "imports": {
     "three": "https://cdn.jsdelivr.net/npm/three@0.181.2/build/three.module.js",
@@ -13,126 +14,142 @@
   }
 }
 </script>
-	
-	</head>
-	<body>
 
-		<div id="info">
-			<a href="https://threejs.org" target="_blank" rel="noopener">three.js</a> ar - camera access<br/>
-		</div>
+</head>
 
-		<script type="module">
+<body>
 
-			import * as THREE from 'three';
-			import { ARButton } from 'three/addons/webxr/ARButton.js';
+	<div id="info">
+		<a href="https://threejs.org" target="_blank" rel="noopener">three.js</a> ar - camera access<br />
+	</div>
 
-			const clock = new THREE.Clock();
+	<script type="module">
 
-			let camera, scene, renderer;
-			let cube;
+		import * as THREE from 'three';
+		import {ARButton} from 'three/addons/webxr/ARButton.js';
+		import {OBJLoader} from 'three/addons/loaders/OBJLoader.js';
+		import {MTLLoader} from 'three/addons/loaders/MTLLoader.js';
 
-			init();
+		const clock = new THREE.Clock();
 
-			async function init() {
+		let camera, scene, renderer;
+		let cube;
 
-				const container = document.createElement( 'div' );
-				document.body.appendChild( container );
+		init();
 
-				scene = new THREE.Scene();
+		async function init() {
 
-				camera = new THREE.PerspectiveCamera( 70, window.innerWidth / window.innerHeight, 0.01, 20 );
+			const container = document.createElement('div');
+			document.body.appendChild(container);
 
-				const defaultLight = new THREE.HemisphereLight( 0xffffff, 0xbbbbff, 3 );
-				defaultLight.position.set( 0.5, 1, 0.25 );
-				scene.add( defaultLight );
+			scene = new THREE.Scene();
 
-				//
+			camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.01, 20);
 
-				renderer = new THREE.WebGLRenderer( { antialias: true, alpha: true } );
-				renderer.setPixelRatio( window.devicePixelRatio );
-				renderer.setSize( window.innerWidth, window.innerHeight );
-				renderer.setAnimationLoop( animate );
-				renderer.xr.enabled = true;
-				container.appendChild( renderer.domElement );
-
-				//
-
-				document.body.appendChild( ARButton.createButton( renderer, { requiredFeatures: [ 'camera-access' ] } ) );
-
-				//
-
-				const boxGeometry = new THREE.BoxGeometry( 1, 1, 1 );
-				const boxMaterial = new THREE.MeshStandardMaterial();
-				cube = new THREE.Mesh( boxGeometry, boxMaterial );
-				cube.position.z = - 3;
-
-				scene.add( cube );
-
-				//
-
-				window.addEventListener( 'resize', onWindowResize );
-
-			}
-
-			function onWindowResize() {
-
-				camera.aspect = window.innerWidth / window.innerHeight;
-				camera.updateProjectionMatrix();
-
-				renderer.setSize( window.innerWidth, window.innerHeight );
-
-			}
+			const defaultLight = new THREE.HemisphereLight(0xffffff, 0xbbbbff, 3);
+			defaultLight.position.set(0.5, 1, 0.25);
+			scene.add(defaultLight);
 
 			//
 
-			function setCameraTexture() {
+			renderer = new THREE.WebGLRenderer({antialias: true, alpha: true});
+			renderer.setPixelRatio(window.devicePixelRatio);
+			renderer.setSize(window.innerWidth, window.innerHeight);
+			renderer.setAnimationLoop(animate);
+			renderer.xr.enabled = true;
+			container.appendChild(renderer.domElement);
 
-				if ( ! renderer.xr.getSession() ) {
+			//
 
-					if ( cube.material.map ) {
+			document.body.appendChild(ARButton.createButton(renderer, {requiredFeatures: ['camera-access']}));
 
-						cube.material.map = null;
-						cube.material.needsUpdate = true;
+			//
 
-					}
+			//const boxGeometry = new THREE.BoxGeometry( 1, 1, 1 );
+			//const boxMaterial = new THREE.MeshStandardMaterial();
+			//cube = new THREE.Mesh( boxGeometry, boxMaterial );
+			//cube.position.z = - 3;
+			//scene.add( cube );
 
-					return;
+			//
+
+			//Cargamos los dos plugins para obj y mtl
+			const objLoader = new OBJLoader();
+			const mtlLoader = new MTLLoader();
+			//incorporamos los materiales
+			const materials = await mtlLoader.loadAsync('public/rubik.mtl');
+			//Los materiales se incorporan al loader del obj
+			objLoader.setMaterials(materials);
+			//DESPUES se carga el obj en la variable del proyecto, ahora con materiales
+			model = await objLoader.loadAsync('public/rubik.obj');
+			//El objeto se añade a la escena
+			scene.add(model);
+
+
+			window.addEventListener('resize', onWindowResize);
+
+		}
+
+		function onWindowResize() {
+
+			camera.aspect = window.innerWidth / window.innerHeight;
+			camera.updateProjectionMatrix();
+
+			renderer.setSize(window.innerWidth, window.innerHeight);
+
+		}
+
+		//
+
+		function setCameraTexture() {
+
+			if (!renderer.xr.getSession()) {
+
+				if (cube.material.map) {
+
+					cube.material.map = null;
+					cube.material.needsUpdate = true;
 
 				}
 
-				const frame = renderer.xr.getFrame();
-				const referenceSpace = renderer.xr.getReferenceSpace();
-
-				if ( ! frame || ! referenceSpace ) return;
-
-				const viewerPose = frame.getViewerPose( referenceSpace );
-
-				if ( ! viewerPose ) return;
-
-				const view = viewerPose.views.find( view => view.camera );
-			
-				const cameraTexture = renderer.xr.getCameraTexture( view.camera );
-
-				if ( cube.material.map === cameraTexture ) return;
-
-				cube.material.map = cameraTexture;
-				cube.material.needsUpdate = true;
-			
-			}
-
-			function animate() {
-
-				const delta = clock.getDelta();
-
-				//setCameraTexture();
-
-				cube.rotation.x += delta;
-				cube.rotation.y += delta;
-
-				renderer.render( scene, camera );
+				return;
 
 			}
 
-		</script>
-	</body>
+			const frame = renderer.xr.getFrame();
+			const referenceSpace = renderer.xr.getReferenceSpace();
+
+			if (!frame || !referenceSpace) return;
+
+			const viewerPose = frame.getViewerPose(referenceSpace);
+
+			if (!viewerPose) return;
+
+			const view = viewerPose.views.find(view => view.camera);
+
+			const cameraTexture = renderer.xr.getCameraTexture(view.camera);
+
+			if (cube.material.map === cameraTexture) return;
+
+			cube.material.map = cameraTexture;
+			cube.material.needsUpdate = true;
+
+		}
+
+		function animate() {
+
+			const delta = clock.getDelta();
+
+			//setCameraTexture();
+
+			cube.rotation.x += delta;
+			cube.rotation.y += delta;
+
+			renderer.render(scene, camera);
+
+		}
+
+	</script>
+</body>
+
 </html>
